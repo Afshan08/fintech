@@ -1,21 +1,66 @@
-import { Button } from "@/components/ui/button"
+import React from "react";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { LoginPage } from "@/pages/LoginPage";
+import { RegisterPage } from "@/pages/RegisterPage";
+import { CustomerDashboard } from "@/pages/CustomerDashboard";
+import { AnalystDashboard } from "@/pages/AnalystDashboard";
+import { AdminDashboard } from "@/pages/AdminDashboard";
+import { CustomerAnalyticsPage } from "@/pages/CustomerAnalyticsPage";
+import { TicketsPage } from "@/pages/TicketsPage";
+
+const RootRedirect: React.FC = () => {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role === "customer") return <Navigate to="/customer" replace />;
+  if (user.role === "analyst") return <Navigate to="/analyst" replace />;
+  if (user.role === "admin") return <Navigate to="/admin" replace />;
+  return <Navigate to="/login" replace />;
+};
 
 export function App() {
   return (
-    <div className="flex min-h-svh p-6">
-      <div className="flex max-w-md min-w-0 flex-col gap-4 text-sm leading-loose">
-        <div>
-          <h1 className="font-medium">Project ready!</h1>
-          <p>You may now add components and start building.</p>
-          <p>We&apos;ve already added the button component for you.</p>
-          <Button className="mt-2">Button</Button>
-        </div>
-        <div className="font-mono text-xs text-muted-foreground">
-          (Press <kbd>d</kbd> to toggle dark mode)
-        </div>
-      </div>
-    </div>
-  )
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          {/* Public Routes */}
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+
+          {/* Authenticated Routes */}
+          <Route element={<ProtectedRoute />}>
+            <Route path="/" element={<RootRedirect />} />
+          </Route>
+
+          {/* Customer Portal */}
+          <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
+            <Route path="/customer" element={<CustomerDashboard />} />
+          </Route>
+
+          {/* Analyst Console (Analyst only) */}
+          <Route element={<ProtectedRoute allowedRoles={["analyst"]} />}>
+            <Route path="/analyst" element={<AnalystDashboard />} />
+          </Route>
+
+          {/* Support & Complaint Tickets (Customer & Analyst) */}
+          <Route element={<ProtectedRoute allowedRoles={["customer", "analyst"]} />}>
+            <Route path="/tickets" element={<TicketsPage />} />
+          </Route>
+
+          {/* Admin Center (Admin only) */}
+          <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+            <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/admin/customers" element={<CustomerAnalyticsPage />} />
+          </Route>
+
+          {/* Fallback */}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
 }
 
-export default App
+export default App;
