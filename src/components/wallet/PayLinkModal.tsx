@@ -69,7 +69,7 @@ export const PayLinkModal: React.FC<PayLinkModalProps> = ({ open, onClose, walle
   if (!open) return null;
 
   const trimmedAmount = amount.trim();
-  const payLink = `${window.location.origin}/customer?payTo=${encodeURIComponent(accountNumber)}${
+  const payLink = `${window.location.origin}/customer/transfer?payTo=${encodeURIComponent(accountNumber)}${
     trimmedAmount ? `&amount=${encodeURIComponent(trimmedAmount)}` : ""
   }`;
 

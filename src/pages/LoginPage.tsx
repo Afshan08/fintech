@@ -102,27 +102,13 @@ export const LoginPage: React.FC = () => {
 
         <div className="pt-4 border-t space-y-2">
           <div className="text-[11px] text-muted-foreground font-medium">Demo Quick Access:</div>
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-1 gap-1.5">
             <button
               type="button"
               onClick={() => handleQuickLogin("customer@fraudshield.demo")}
               className="px-2 py-1.5 text-xs border rounded-md bg-muted/30 hover:bg-muted transition text-center font-medium"
             >
-              Customer
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickLogin("analyst@fraudshield.demo")}
-              className="px-2 py-1.5 text-xs border rounded-md bg-muted/30 hover:bg-muted transition text-center font-medium"
-            >
-              Analyst
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickLogin("admin@fraudshield.demo")}
-              className="px-2 py-1.5 text-xs border rounded-md bg-muted/30 hover:bg-muted transition text-center font-medium"
-            >
-              Admin
+              Customer Login
             </button>
           </div>
         </div>

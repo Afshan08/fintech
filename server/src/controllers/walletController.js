@@ -1,4 +1,5 @@
 import { Wallet } from "../models/Wallet.js";
+import { User } from "../models/User.js";
 import { SavingsVault } from "../models/SavingsVault.js";
 import { logAuditEvent } from "../services/auditService.js";
 
@@ -214,6 +215,69 @@ export const withdrawVault = async (req, res, next) => {
     );
 
     res.json({ vault, wallet });
+  } catch (error) {
+    next(error);
+  }
+};
+
+function maskName(fullName = "") {
+  return fullName
+    .trim()
+    .split(/\s+/)
+    .map((part) => (part.length <= 1 ? part : `${part[0]}${"*".repeat(Math.min(part.length - 1, 5))}`))
+    .join(" ");
+}
+
+// Confirmation of Payee (CoP): resolves email or accountNumber to masked recipient info
+export const resolveRecipient = async (req, res, next) => {
+  try {
+    const raw = String(req.query.identifier || "").trim();
+    if (!raw) {
+      return res.status(400).json({ message: "Recipient email or account number is required" });
+    }
+
+    // Reject 13-19 digit card numbers per PCI-DSS security policy
+    const digitsOnly = raw.replace(/[\s-]/g, "");
+    if (/^\d{13,19}$/.test(digitsOnly)) {
+      return res.status(400).json({
+        message: "Card numbers cannot be used for P2P transfers (PCI-DSS policy). Use an email address or account number.",
+      });
+    }
+
+    let user = null;
+    let wallet = null;
+
+    if (raw.includes("@")) {
+      user = await User.findOne({ email: raw.toLowerCase(), status: "active" }).select("fullName status");
+      if (user) {
+        wallet = await Wallet.findOne({ userId: user._id }).select("accountNumber isFrozen userId");
+      }
+    } else {
+      wallet = await Wallet.findOne({ accountNumber: raw }).select("accountNumber isFrozen userId");
+      if (wallet) {
+        user = await User.findOne({ _id: wallet.userId, status: "active" }).select("fullName status");
+      }
+    }
+
+    if (!user || !wallet) {
+      return res.status(404).json({ found: false, message: "No active recipient found matching that identifier" });
+    }
+
+    if (wallet.userId.toString() === req.user._id.toString()) {
+      return res.status(400).json({ found: false, message: "Cannot transfer funds to your own wallet" });
+    }
+
+    if (wallet.isFrozen) {
+      return res.status(403).json({ found: false, message: "Recipient wallet is currently restricted" });
+    }
+
+    const last4 = wallet.accountNumber.slice(-4);
+    res.json({
+      found: true,
+      maskedName: maskName(user.fullName),
+      maskedAccount: `****${last4}`,
+      verified: true,
+    });
   } catch (error) {
     next(error);
   }

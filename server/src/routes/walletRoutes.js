@@ -7,6 +7,7 @@ import {
   createVault,
   fundVault,
   withdrawVault,
+  resolveRecipient,
 } from "../controllers/walletController.js";
 import { authenticate, authorize } from "../middleware/auth.js";
 
@@ -15,6 +16,7 @@ const router = express.Router();
 router.use(authenticate);
 
 router.get("/me", getMyWallet);
+router.get("/resolve-recipient", resolveRecipient);
 // Only administrator can deposit / credit balance
 router.post("/deposit", authorize("admin"), depositFunds);
 

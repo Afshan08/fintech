@@ -5,6 +5,8 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { LoginPage } from "@/pages/LoginPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { CustomerDashboard } from "@/pages/CustomerDashboard";
+import { TransferPage } from "@/pages/TransferPage";
+import { VaultsPage } from "@/pages/VaultsPage";
 import { AnalystDashboard } from "@/pages/AnalystDashboard";
 import { AdminDashboard } from "@/pages/AdminDashboard";
 import { CustomerAnalyticsPage } from "@/pages/CustomerAnalyticsPage";
@@ -37,6 +39,8 @@ export function App() {
           {/* Customer Portal */}
           <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
             <Route path="/customer" element={<CustomerDashboard />} />
+            <Route path="/customer/transfer" element={<TransferPage />} />
+            <Route path="/customer/vaults" element={<VaultsPage />} />
           </Route>
 
           {/* Analyst Console (Analyst only) */}

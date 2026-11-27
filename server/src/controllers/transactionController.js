@@ -17,6 +17,13 @@ export const createTransfer = async (req, res, next) => {
       return res.status(400).json({ message: "Receiver email or account number is required" });
     }
 
+    const digitsOnly = String(receiverIdentifier).replace(/[\s-]/g, "");
+    if (/^\d{13,19}$/.test(digitsOnly)) {
+      return res.status(400).json({
+        message: "Card numbers cannot be used for P2P transfers (PCI-DSS policy). Use an email address or account number.",
+      });
+    }
+
     // Fetch Sender Wallet
     const senderWallet = await Wallet.findOne({ userId: req.user._id });
     if (!senderWallet) {

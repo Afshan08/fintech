@@ -1,7 +1,7 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import { Shield, LogOut, ShieldAlert, Users, BarChart3, LifeBuoy } from "lucide-react";
+import { Shield, LogOut, ShieldAlert, Users, BarChart3, LifeBuoy, Send, PiggyBank, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export const Navbar: React.FC = () => {
@@ -25,6 +25,22 @@ export const Navbar: React.FC = () => {
           </Link>
 
           <nav className="hidden md:flex items-center space-x-4 text-xs font-medium">
+            {user.role === "customer" && (
+              <>
+                <Link to="/customer" className="flex items-center space-x-1.5 text-muted-foreground hover:text-foreground transition">
+                  <Wallet className="w-3.5 h-3.5" />
+                  <span>Overview</span>
+                </Link>
+                <Link to="/customer/transfer" className="flex items-center space-x-1.5 text-muted-foreground hover:text-foreground transition">
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Transfer</span>
+                </Link>
+                <Link to="/customer/vaults" className="flex items-center space-x-1.5 text-muted-foreground hover:text-foreground transition">
+                  <PiggyBank className="w-3.5 h-3.5" />
+                  <span>Savings Vaults</span>
+                </Link>
+              </>
+            )}
             {user.role === "analyst" && (
               <Link to="/analyst" className="flex items-center space-x-1.5 text-muted-foreground hover:text-foreground transition">
                 <ShieldAlert className="w-3.5 h-3.5" />
