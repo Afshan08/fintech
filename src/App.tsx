@@ -4,10 +4,13 @@ import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { LoginPage } from "@/pages/LoginPage";
 import { RegisterPage } from "@/pages/RegisterPage";
+import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { CustomerDashboard } from "@/pages/CustomerDashboard";
 import { TransferPage } from "@/pages/TransferPage";
 import { VaultsPage } from "@/pages/VaultsPage";
 import { AnalystDashboard } from "@/pages/AnalystDashboard";
+import { ThreatOpsPage } from "@/pages/ThreatOpsPage";
+import { LiveFeedPage } from "@/pages/LiveFeedPage";
 import { AdminDashboard } from "@/pages/AdminDashboard";
 import { CustomerAnalyticsPage } from "@/pages/CustomerAnalyticsPage";
 import { TicketsPage } from "@/pages/TicketsPage";
@@ -30,6 +33,7 @@ export function App() {
           {/* Public Routes */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
           {/* Authenticated Routes */}
           <Route element={<ProtectedRoute />}>
@@ -46,6 +50,8 @@ export function App() {
           {/* Analyst Console (Analyst only) */}
           <Route element={<ProtectedRoute allowedRoles={["analyst"]} />}>
             <Route path="/analyst" element={<AnalystDashboard />} />
+            <Route path="/analyst/simulator" element={<ThreatOpsPage />} />
+            <Route path="/analyst/live-feed" element={<LiveFeedPage />} />
           </Route>
 
           {/* Support & Complaint Tickets (Customer & Analyst) */}

@@ -42,10 +42,20 @@ export const Navbar: React.FC = () => {
               </>
             )}
             {user.role === "analyst" && (
-              <Link to="/analyst" className="flex items-center space-x-1.5 text-muted-foreground hover:text-foreground transition">
-                <ShieldAlert className="w-3.5 h-3.5" />
-                <span>Analyst Console</span>
-              </Link>
+              <>
+                <Link to="/analyst" className="flex items-center space-x-1.5 text-muted-foreground hover:text-foreground transition">
+                  <ShieldAlert className="w-3.5 h-3.5" />
+                  <span>Analyst Console</span>
+                </Link>
+                <Link to="/analyst/simulator" className="flex items-center space-x-1.5 text-muted-foreground hover:text-foreground transition">
+                  <Send className="w-3.5 h-3.5 rotate-45 text-amber-500" />
+                  <span>Attack Simulator</span>
+                </Link>
+                <Link to="/analyst/live-feed" className="flex items-center space-x-1.5 text-muted-foreground hover:text-foreground transition">
+                  <LifeBuoy className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Live Feed</span>
+                </Link>
+              </>
             )}
             {(user.role === "customer" || user.role === "analyst") && (
               <Link to="/tickets" className="flex items-center space-x-1.5 text-muted-foreground hover:text-foreground transition">
