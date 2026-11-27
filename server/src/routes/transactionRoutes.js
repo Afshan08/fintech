@@ -3,6 +3,7 @@ import {
   createTransfer,
   getMyTransactions,
   getAllTransactions,
+  getTransactionGraph,
 } from "../controllers/transactionController.js";
 import { authenticate, authorize } from "../middleware/auth.js";
 
@@ -16,5 +17,6 @@ router.get("/transactions/me", getMyTransactions);
 
 // Analyst & Admin endpoints
 router.get("/transactions", authorize("analyst", "admin"), getAllTransactions);
+router.get("/transactions/graph", authorize("analyst", "admin"), getTransactionGraph);
 
 export default router;

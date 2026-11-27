@@ -9,6 +9,9 @@ import { Transaction } from "./models/Transaction.js";
 import { Alert } from "./models/Alert.js";
 import { InvestigationCase } from "./models/InvestigationCase.js";
 import { AuditLog } from "./models/AuditLog.js";
+import { FraudRule } from "./models/FraudRule.js";
+import { SavingsVault } from "./models/SavingsVault.js";
+import { ensureDefaultRules } from "./services/fraudEngine.js";
 
 dotenv.config();
 
@@ -23,7 +26,11 @@ export const seedDatabase = async () => {
     Alert.deleteMany({}),
     InvestigationCase.deleteMany({}),
     AuditLog.deleteMany({}),
+    FraudRule.deleteMany({}),
+    SavingsVault.deleteMany({}),
   ]);
+
+  await ensureDefaultRules();
 
   const salt = await bcrypt.genSalt(10);
   const passwordHash = await bcrypt.hash("Password123!", salt);

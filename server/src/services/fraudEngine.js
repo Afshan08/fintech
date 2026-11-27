@@ -1,38 +1,87 @@
 import { Alert } from "../models/Alert.js";
+import { FraudRule } from "../models/FraudRule.js";
 import { InvestigationCase } from "../models/InvestigationCase.js";
 import { Transaction } from "../models/Transaction.js";
+import { broadcastThreatEvent } from "./threatStream.js";
+
+export const DEFAULT_FRAUD_RULES = [
+  {
+    key: "HIGH_VALUE_THRESHOLD",
+    name: "High Value Threshold",
+    description: "Flags transfers meeting or exceeding $10,000",
+    ruleType: "amount_threshold",
+    thresholdValue: 10000,
+    windowSeconds: 60,
+    severity: "critical",
+    enabled: true,
+  },
+  {
+    key: "ELEVATED_AMOUNT",
+    name: "Elevated Amount",
+    description: "Flags transfers meeting or exceeding $5,000",
+    ruleType: "amount_threshold",
+    thresholdValue: 5000,
+    windowSeconds: 60,
+    severity: "high",
+    enabled: true,
+  },
+  {
+    key: "RAPID_VELOCITY",
+    name: "Rapid Velocity",
+    description: "Flags accounts initiating 3 or more transfers within 60 seconds",
+    ruleType: "velocity",
+    thresholdValue: 3,
+    windowSeconds: 60,
+    severity: "high",
+    enabled: true,
+  },
+];
+
+/**
+ * Seed default fraud rules if the FraudRule collection is empty.
+ */
+export const ensureDefaultRules = async () => {
+  const count = await FraudRule.countDocuments();
+  if (count === 0) {
+    await FraudRule.insertMany(DEFAULT_FRAUD_RULES);
+  }
+};
 
 export const evaluateFraudRules = async ({ senderUserId, amount }) => {
   const flags = [];
+  const enabledRules = await FraudRule.find({ enabled: true });
 
-  // Rule 1: High Value Threshold (> $10,000)
-  if (amount >= 10000) {
+  // 1. Amount threshold rules: sort descending and trigger highest matching threshold
+  const amountRules = enabledRules
+    .filter((r) => r.ruleType === "amount_threshold")
+    .sort((a, b) => b.thresholdValue - a.thresholdValue);
+
+  const matchedAmountRule = amountRules.find((r) => amount >= r.thresholdValue);
+  if (matchedAmountRule) {
     flags.push({
-      rule: "HIGH_VALUE_THRESHOLD",
-      severity: "critical",
-      description: `High transfer amount of $${amount.toLocaleString()} exceeds threshold ($10,000)`,
-    });
-  } else if (amount >= 5000) {
-    flags.push({
-      rule: "ELEVATED_AMOUNT",
-      severity: "high",
-      description: `Elevated transfer amount of $${amount.toLocaleString()}`,
+      rule: matchedAmountRule.key,
+      severity: matchedAmountRule.severity,
+      description: `${matchedAmountRule.name}: $${amount.toLocaleString()} exceeds threshold ($${matchedAmountRule.thresholdValue.toLocaleString()})`,
     });
   }
 
-  // Rule 2: Rapid Velocity Check (> 3 transfers in the last 60 seconds)
-  const oneMinuteAgo = new Date(Date.now() - 60 * 1000);
-  const recentTxCount = await Transaction.countDocuments({
-    senderUserId,
-    createdAt: { $gte: oneMinuteAgo },
-  });
-
-  if (recentTxCount >= 3) {
-    flags.push({
-      rule: "RAPID_VELOCITY",
-      severity: "high",
-      description: `Rapid transaction velocity detected: ${recentTxCount + 1} transfers within 60 seconds`,
+  // 2. Velocity rules: count recent transactions by senderUserId within windowSeconds
+  const velocityRules = enabledRules.filter((r) => r.ruleType === "velocity");
+  for (const rule of velocityRules) {
+    const windowSec = rule.windowSeconds || 60;
+    const windowStart = new Date(Date.now() - windowSec * 1000);
+    const recentTxCount = await Transaction.countDocuments({
+      senderUserId,
+      createdAt: { $gte: windowStart },
     });
+
+    if (recentTxCount >= rule.thresholdValue) {
+      flags.push({
+        rule: rule.key,
+        severity: rule.severity,
+        description: `${rule.name}: ${recentTxCount + 1} transfers within ${windowSec}s (threshold ${rule.thresholdValue})`,
+      });
+    }
   }
 
   return flags;
@@ -58,11 +107,21 @@ export const handleFraudAlertsAndCases = async ({ transaction, flags }) => {
       status: "new",
     });
     createdAlerts.push(alert);
+
+    broadcastThreatEvent("alert_created", {
+      alertId: alert._id,
+      transactionId: transaction._id,
+      userId: transaction.senderUserId,
+      severity: alert.severity,
+      ruleTriggered: alert.ruleTriggered,
+      description: alert.description,
+      amount: transaction.amount,
+    });
   }
 
-  // Automatically open or link to an investigation case
-  const caseNumber = `CASE-${Date.now().toString().slice(-6)}`;
-  const priority = highestSeverity === "critical" ? "high" : highestSeverity === "high" ? "medium" : "low";
+  const caseNumber = `CASE-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+  const priority =
+    highestSeverity === "critical" ? "high" : highestSeverity === "high" ? "medium" : "low";
 
   const invCase = await InvestigationCase.create({
     caseNumber,
@@ -81,11 +140,19 @@ export const handleFraudAlertsAndCases = async ({ transaction, flags }) => {
     outcome: "pending",
   });
 
-  // Link alerts to case
   await Alert.updateMany(
     { _id: { $in: createdAlerts.map((a) => a._id) } },
     { status: "linked_to_case" }
   );
+
+  broadcastThreatEvent("case_created", {
+    caseId: invCase._id,
+    caseNumber: invCase.caseNumber,
+    targetUserId: invCase.targetUserId,
+    priority: invCase.priority,
+    alertCount: createdAlerts.length,
+    rules: flags.map((f) => f.rule),
+  });
 
   return invCase;
 };

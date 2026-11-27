@@ -7,6 +7,10 @@ import {
   getCustomerAnalytics,
   getEscalations,
   reviewEscalation,
+  getFraudRules,
+  createFraudRule,
+  updateFraudRule,
+  deleteFraudRule,
 } from "../controllers/adminController.js";
 import { authenticate, authorize } from "../middleware/auth.js";
 
@@ -25,5 +29,10 @@ router.patch("/users/:id/status", updateUserStatus);
 router.get("/customers/analytics", getCustomerAnalytics);
 router.get("/escalations", getEscalations);
 router.patch("/escalations/:id", reviewEscalation);
+
+router.get("/rules", getFraudRules);
+router.post("/rules", createFraudRule);
+router.patch("/rules/:id", updateFraudRule);
+router.delete("/rules/:id", deleteFraudRule);
 
 export default router;

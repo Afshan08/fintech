@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
-import { Users, History, BarChart3, ShieldAlert, LifeBuoy } from "lucide-react";
+import { Users, History, BarChart3, ShieldAlert, LifeBuoy, SlidersHorizontal, Network } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UserDirectoryTable } from "@/components/admin/UserDirectoryTable";
 import { AuditLogTable } from "@/components/admin/AuditLogTable";
 import { EscalationQueue } from "@/components/admin/EscalationQueue";
 import { ComplaintTicketsPanel } from "@/components/admin/ComplaintTicketsPanel";
+import { RuleBuilderPanel } from "@/components/admin/RuleBuilderPanel";
+import { FraudNetworkGraph } from "@/components/analyst/FraudNetworkGraph";
 
 export const AdminDashboard: React.FC = () => {
   const [users, setUsers] = useState<any[]>([]);
@@ -14,7 +16,9 @@ export const AdminDashboard: React.FC = () => {
   const [escalations, setEscalations] = useState<any[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"users" | "escalations" | "tickets" | "audit">("users");
+  const [activeTab, setActiveTab] = useState<
+    "users" | "escalations" | "tickets" | "rules" | "network" | "audit"
+  >("users");
 
   const fetchData = async () => {
     try {
@@ -131,6 +135,24 @@ export const AdminDashboard: React.FC = () => {
           <span>Complaint Tickets ({openTicketsCount} open)</span>
         </button>
         <button
+          onClick={() => setActiveTab("rules")}
+          className={`flex items-center space-x-2 px-3 py-1.5 text-xs font-medium rounded-md transition cursor-pointer ${
+            activeTab === "rules" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
+          }`}
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5" />
+          <span>Fraud Rules</span>
+        </button>
+        <button
+          onClick={() => setActiveTab("network")}
+          className={`flex items-center space-x-2 px-3 py-1.5 text-xs font-medium rounded-md transition cursor-pointer ${
+            activeTab === "network" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
+          }`}
+        >
+          <Network className="w-3.5 h-3.5" />
+          <span>Network Graph</span>
+        </button>
+        <button
           onClick={() => setActiveTab("audit")}
           className={`flex items-center space-x-2 px-3 py-1.5 text-xs font-medium rounded-md transition cursor-pointer ${
             activeTab === "audit" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
@@ -141,7 +163,11 @@ export const AdminDashboard: React.FC = () => {
         </button>
       </div>
 
-      {loading ? (
+      {activeTab === "rules" ? (
+        <RuleBuilderPanel />
+      ) : activeTab === "network" ? (
+        <FraudNetworkGraph />
+      ) : loading ? (
         <div className="py-16 text-center text-xs text-muted-foreground">Loading administrative records...</div>
       ) : activeTab === "users" ? (
         <UserDirectoryTable

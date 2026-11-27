@@ -5,7 +5,10 @@ import { Transaction } from "../models/Transaction.js";
 import { Alert } from "../models/Alert.js";
 import { InvestigationCase } from "../models/InvestigationCase.js";
 import { EscalationRequest } from "../models/EscalationRequest.js";
+import { FraudRule } from "../models/FraudRule.js";
 import { logAuditEvent } from "../services/auditService.js";
+import { ensureDefaultRules } from "../services/fraudEngine.js";
+import { broadcastThreatEvent } from "../services/threatStream.js";
 
 export const getAuditLogs = async (req, res, next) => {
   try {
@@ -356,6 +359,150 @@ export const reviewEscalation = async (req, res, next) => {
     });
 
     res.json(escalation);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getFraudRules = async (req, res, next) => {
+  try {
+    await ensureDefaultRules();
+    const rules = await FraudRule.find()
+      .populate("updatedBy", "fullName email")
+      .sort({ ruleType: 1, thresholdValue: -1 });
+    res.json({ rules });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const createFraudRule = async (req, res, next) => {
+  try {
+    const { key, name, description, ruleType, thresholdValue, windowSeconds, severity, enabled } =
+      req.body;
+
+    if (!key || !name || !ruleType || thresholdValue === undefined) {
+      return res.status(400).json({
+        message: "key, name, ruleType, and thresholdValue are required",
+      });
+    }
+
+    const numericThreshold = Number(thresholdValue);
+    if (isNaN(numericThreshold) || numericThreshold < 1) {
+      return res.status(400).json({ message: "thresholdValue must be a number >= 1" });
+    }
+
+    const normalizedKey = key.trim().toUpperCase().replace(/\s+/g, "_");
+    const existing = await FraudRule.findOne({ key: normalizedKey });
+    if (existing) {
+      return res.status(409).json({ message: `Fraud rule with key '${normalizedKey}' already exists` });
+    }
+
+    const rule = await FraudRule.create({
+      key: normalizedKey,
+      name: name.trim(),
+      description: description?.trim() || "",
+      ruleType,
+      thresholdValue: numericThreshold,
+      windowSeconds: windowSeconds ? Number(windowSeconds) : 60,
+      severity: severity || "high",
+      enabled: typeof enabled === "boolean" ? enabled : true,
+      updatedBy: req.user._id,
+    });
+
+    await logAuditEvent({
+      actorId: req.user._id,
+      actorRole: req.user.role,
+      action: "FRAUD_RULE_CREATED",
+      targetEntity: "FraudRule",
+      targetId: rule._id.toString(),
+      metadata: { key: rule.key, ruleType: rule.ruleType, thresholdValue: rule.thresholdValue },
+    });
+
+    broadcastThreatEvent("rule_updated", { action: "created", rule });
+
+    res.status(201).json({ rule });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateFraudRule = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { name, description, ruleType, thresholdValue, windowSeconds, severity, enabled } =
+      req.body;
+
+    const rule = await FraudRule.findById(id);
+    if (!rule) {
+      return res.status(404).json({ message: "Fraud rule not found" });
+    }
+
+    if (name !== undefined) rule.name = name.trim();
+    if (description !== undefined) rule.description = description.trim();
+    if (ruleType !== undefined) rule.ruleType = ruleType;
+    if (thresholdValue !== undefined) {
+      const numericThreshold = Number(thresholdValue);
+      if (isNaN(numericThreshold) || numericThreshold < 1) {
+        return res.status(400).json({ message: "thresholdValue must be a number >= 1" });
+      }
+      rule.thresholdValue = numericThreshold;
+    }
+    if (windowSeconds !== undefined) {
+      const numericWindow = Number(windowSeconds);
+      if (isNaN(numericWindow) || numericWindow < 1) {
+        return res.status(400).json({ message: "windowSeconds must be a number >= 1" });
+      }
+      rule.windowSeconds = numericWindow;
+    }
+    if (severity !== undefined) rule.severity = severity;
+    if (typeof enabled === "boolean") rule.enabled = enabled;
+    rule.updatedBy = req.user._id;
+
+    await rule.save();
+
+    await logAuditEvent({
+      actorId: req.user._id,
+      actorRole: req.user.role,
+      action: "FRAUD_RULE_UPDATED",
+      targetEntity: "FraudRule",
+      targetId: rule._id.toString(),
+      metadata: {
+        key: rule.key,
+        thresholdValue: rule.thresholdValue,
+        enabled: rule.enabled,
+        severity: rule.severity,
+      },
+    });
+
+    broadcastThreatEvent("rule_updated", { action: "updated", rule });
+
+    res.json({ rule });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteFraudRule = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const rule = await FraudRule.findByIdAndDelete(id);
+    if (!rule) {
+      return res.status(404).json({ message: "Fraud rule not found" });
+    }
+
+    await logAuditEvent({
+      actorId: req.user._id,
+      actorRole: req.user.role,
+      action: "FRAUD_RULE_DELETED",
+      targetEntity: "FraudRule",
+      targetId: id,
+      metadata: { key: rule.key },
+    });
+
+    broadcastThreatEvent("rule_updated", { action: "deleted", ruleId: id, key: rule.key });
+
+    res.json({ message: "Fraud rule deleted", id });
   } catch (error) {
     next(error);
   }

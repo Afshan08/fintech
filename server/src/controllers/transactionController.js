@@ -27,6 +27,19 @@ export const createTransfer = async (req, res, next) => {
       return res.status(403).json({ message: "Your wallet is frozen. Transfers are prohibited." });
     }
 
+    if (senderWallet.cardFrozen) {
+      return res
+        .status(403)
+        .json({ message: "Virtual card is frozen. Unfreeze your card to send transfers." });
+    }
+
+    const dailyLimit = senderWallet.dailyLimit ?? 5000;
+    if (transferAmount > dailyLimit) {
+      return res.status(400).json({
+        message: `Transfer exceeds your virtual card daily limit ($${dailyLimit.toLocaleString()})`,
+      });
+    }
+
     if (senderWallet.balance < transferAmount) {
       return res.status(400).json({
         message: `Insufficient funds. Current balance: $${senderWallet.balance.toLocaleString()}`,
@@ -71,12 +84,27 @@ export const createTransfer = async (req, res, next) => {
     const txStatus = isFlagged ? "flagged" : "completed";
 
     // Atomic debit from sender; credit receiver immediately only if not flagged (escrow hold if flagged)
-    senderWallet.balance -= transferAmount;
-    await senderWallet.save();
+    const debitedSender = await Wallet.findOneAndUpdate(
+      {
+        _id: senderWallet._id,
+        isFrozen: false,
+        cardFrozen: { $ne: true },
+        balance: { $gte: transferAmount },
+      },
+      { $inc: { balance: -transferAmount } },
+      { new: true }
+    );
+
+    if (!debitedSender) {
+      return res.status(400).json({
+        message: "Insufficient funds or wallet/card is restricted",
+      });
+    }
 
     if (!isFlagged) {
-      receiverWallet.balance += transferAmount;
-      await receiverWallet.save();
+      await Wallet.findByIdAndUpdate(receiverWallet._id, {
+        $inc: { balance: transferAmount },
+      });
     }
 
     // Create Transaction Record
@@ -122,7 +150,7 @@ export const createTransfer = async (req, res, next) => {
       isFlagged,
       flags: fraudFlags,
       caseNumber: openedCase ? openedCase.caseNumber : null,
-      currentBalance: senderWallet.balance,
+      currentBalance: debitedSender.balance,
     });
   } catch (error) {
     next(error);
@@ -200,6 +228,75 @@ export const getAllTransactions = async (req, res, next) => {
         pages: Math.ceil(total / limit),
       },
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getTransactionGraph = async (req, res, next) => {
+  try {
+    const wallets = await Wallet.find();
+    const users = await User.find({
+      _id: { $in: wallets.map((w) => w.userId) },
+    }).select("fullName email role status");
+
+    const userMap = new Map(users.map((u) => [u._id.toString(), u]));
+
+    const statsAgg = await Transaction.aggregate([
+      {
+        $group: {
+          _id: "$senderUserId",
+          totalVolume: { $sum: "$amount" },
+          flaggedCount: {
+            $sum: { $cond: [{ $eq: ["$status", "flagged"] }, 1, 0] },
+          },
+        },
+      },
+    ]);
+
+    const statsMap = new Map(
+      statsAgg.map((s) => [
+        s._id.toString(),
+        { totalVolume: s.totalVolume, flaggedCount: s.flaggedCount },
+      ])
+    );
+
+    const nodes = wallets
+      .map((wallet) => {
+        const user = userMap.get(wallet.userId.toString());
+        if (!user) return null;
+        const stats = statsMap.get(user._id.toString()) || { totalVolume: 0, flaggedCount: 0 };
+        return {
+          id: user._id.toString(),
+          fullName: user.fullName,
+          email: user.email,
+          role: user.role,
+          status: user.status,
+          accountNumber: wallet.accountNumber,
+          balance: wallet.balance,
+          isFrozen: wallet.isFrozen,
+          flaggedCount: stats.flaggedCount,
+          totalVolume: stats.totalVolume,
+        };
+      })
+      .filter(Boolean);
+
+    const recentTransactions = await Transaction.find()
+      .sort({ createdAt: -1 })
+      .limit(150);
+
+    const edges = recentTransactions.map((tx) => ({
+      id: tx._id.toString(),
+      source: tx.senderUserId.toString(),
+      target: tx.receiverUserId.toString(),
+      amount: tx.amount,
+      status: tx.status,
+      type: tx.type,
+      reference: tx.reference,
+      createdAt: tx.createdAt,
+    }));
+
+    res.json({ nodes, edges });
   } catch (error) {
     next(error);
   }

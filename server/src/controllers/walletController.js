@@ -1,4 +1,5 @@
 import { Wallet } from "../models/Wallet.js";
+import { SavingsVault } from "../models/SavingsVault.js";
 import { logAuditEvent } from "../services/auditService.js";
 
 export const getMyWallet = async (req, res, next) => {
@@ -52,6 +53,167 @@ export const depositFunds = async (req, res, next) => {
       message: `Successfully deposited $${depositAmount.toLocaleString()}`,
       wallet,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateCardControls = async (req, res, next) => {
+  try {
+    const { cardFrozen, dailyLimit } = req.body;
+    const updates = {};
+
+    if (cardFrozen !== undefined) {
+      if (typeof cardFrozen !== "boolean") {
+        return res.status(400).json({ message: "cardFrozen must be a boolean" });
+      }
+      updates.cardFrozen = cardFrozen;
+    }
+
+    if (dailyLimit !== undefined) {
+      const numericLimit = Number(dailyLimit);
+      if (isNaN(numericLimit) || numericLimit < 100) {
+        return res.status(400).json({ message: "dailyLimit must be a number >= 100" });
+      }
+      updates.dailyLimit = numericLimit;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ message: "No valid card control fields provided" });
+    }
+
+    const wallet = await Wallet.findOneAndUpdate(
+      { userId: req.user._id },
+      { $set: updates },
+      { new: true }
+    );
+
+    if (!wallet) {
+      return res.status(404).json({ message: "Wallet not found" });
+    }
+
+    await logAuditEvent({
+      actorId: req.user._id,
+      actorRole: req.user.role,
+      action: "CARD_CONTROLS_UPDATED",
+      targetEntity: "Wallet",
+      targetId: wallet._id.toString(),
+      metadata: updates,
+    });
+
+    res.json({ wallet });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getVaults = async (req, res, next) => {
+  try {
+    const vaults = await SavingsVault.find({ userId: req.user._id }).sort({ createdAt: -1 });
+    res.json({ vaults });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const createVault = async (req, res, next) => {
+  try {
+    const { name, targetAmount, color } = req.body;
+    const numericTarget = Number(targetAmount);
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ message: "Vault name is required" });
+    }
+    if (isNaN(numericTarget) || numericTarget < 1) {
+      return res.status(400).json({ message: "targetAmount must be a positive number" });
+    }
+
+    const vault = await SavingsVault.create({
+      userId: req.user._id,
+      name: name.trim(),
+      targetAmount: numericTarget,
+      currentAmount: 0,
+      color: color || "#6366f1",
+    });
+
+    res.status(201).json({ vault });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const fundVault = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const fundAmount = Number(req.body.amount);
+
+    if (isNaN(fundAmount) || fundAmount <= 0) {
+      return res.status(400).json({ message: "Valid positive amount is required" });
+    }
+
+    const existingVault = await SavingsVault.findOne({ _id: id, userId: req.user._id });
+    if (!existingVault) {
+      return res.status(404).json({ message: "Savings vault not found" });
+    }
+
+    // Atomically deduct from Wallet with balance & freeze guards
+    const wallet = await Wallet.findOneAndUpdate(
+      { userId: req.user._id, balance: { $gte: fundAmount }, isFrozen: false },
+      { $inc: { balance: -fundAmount } },
+      { new: true }
+    );
+
+    if (!wallet) {
+      return res.status(400).json({
+        message: "Insufficient wallet balance or wallet is frozen",
+      });
+    }
+
+    const vault = await SavingsVault.findOneAndUpdate(
+      { _id: id, userId: req.user._id },
+      { $inc: { currentAmount: fundAmount } },
+      { new: true }
+    );
+
+    res.json({ vault, wallet });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const withdrawVault = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const withdrawAmount = Number(req.body.amount);
+
+    if (isNaN(withdrawAmount) || withdrawAmount <= 0) {
+      return res.status(400).json({ message: "Valid positive amount is required" });
+    }
+
+    // Atomically deduct from SavingsVault with currentAmount guard
+    const vault = await SavingsVault.findOneAndUpdate(
+      { _id: id, userId: req.user._id, currentAmount: { $gte: withdrawAmount } },
+      { $inc: { currentAmount: -withdrawAmount } },
+      { new: true }
+    );
+
+    if (!vault) {
+      const exists = await SavingsVault.findOne({ _id: id, userId: req.user._id });
+      if (!exists) {
+        return res.status(404).json({ message: "Savings vault not found" });
+      }
+      return res.status(400).json({
+        message: `Insufficient vault balance. Available: $${exists.currentAmount.toLocaleString()}`,
+      });
+    }
+
+    const wallet = await Wallet.findOneAndUpdate(
+      { userId: req.user._id },
+      { $inc: { balance: withdrawAmount } },
+      { new: true }
+    );
+
+    res.json({ vault, wallet });
   } catch (error) {
     next(error);
   }

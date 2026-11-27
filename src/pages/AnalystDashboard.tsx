@@ -1,8 +1,12 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { api } from "@/lib/api";
+import { ShieldAlert, Network } from "lucide-react";
 import { AnalystKpiStrip } from "@/components/analyst/AnalystKpiStrip";
 import { CaseAndAlertQueue } from "@/components/analyst/CaseAndAlertQueue";
 import { CaseDossier } from "@/components/analyst/CaseDossier";
+import { ThreatSimulatorBar } from "@/components/analyst/ThreatSimulatorBar";
+import { LiveThreatTicker } from "@/components/analyst/LiveThreatTicker";
+import { FraudNetworkGraph } from "@/components/analyst/FraudNetworkGraph";
 
 export const AnalystDashboard: React.FC = () => {
   const [cases, setCases] = useState<any[]>([]);
@@ -17,8 +21,9 @@ export const AnalystDashboard: React.FC = () => {
   const [escalationFeedback, setEscalationFeedback] = useState("");
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"cases" | "alerts">("cases");
+  const [viewMode, setViewMode] = useState<"queue" | "network">("queue");
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       const [casesRes, alertsRes, kpisRes] = await Promise.all([
@@ -34,11 +39,11 @@ export const AnalystDashboard: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData]);
 
   const openCaseDetails = async (caseId: string) => {
     try {
@@ -100,17 +105,47 @@ export const AnalystDashboard: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-foreground">Fraud & Risk Investigation</h1>
-        <p className="text-xs text-muted-foreground">Monitor rule-based flags, review dossiers, and record findings.</p>
+      {/* Header & View Switcher */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-foreground">Fraud & Risk Investigation</h1>
+          <p className="text-xs text-muted-foreground">Monitor rule-based flags, review dossiers, and record findings.</p>
+        </div>
+        <div className="flex items-center space-x-1.5 border rounded-lg p-1 bg-card self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setViewMode("queue")}
+            className={`flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition cursor-pointer ${
+              viewMode === "queue" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
+            }`}
+          >
+            <ShieldAlert className="w-3.5 h-3.5" />
+            <span>Cases & Alerts</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("network")}
+            className={`flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition cursor-pointer ${
+              viewMode === "network" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
+            }`}
+          >
+            <Network className="w-3.5 h-3.5" />
+            <span>Network Graph</span>
+          </button>
+        </div>
       </div>
 
       {/* Reusable KPI Strip */}
       <AnalystKpiStrip kpis={kpis} />
 
-      {/* Main Grid: Queue on Left, Case Details on Right */}
-      {loading ? (
+      {/* 1-Click Fraud Attack Simulator & Live SSE Threat Feed */}
+      <ThreatSimulatorBar onSimulationComplete={fetchData} />
+      <LiveThreatTicker onThreatEvent={fetchData} />
+
+      {/* Main Content: Network Graph OR Case Queue + Dossier */}
+      {viewMode === "network" ? (
+        <FraudNetworkGraph />
+      ) : loading ? (
         <div className="py-16 text-center text-xs text-muted-foreground">Loading cases & alerts...</div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

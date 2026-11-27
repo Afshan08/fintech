@@ -11,7 +11,10 @@ import alertRoutes from "./routes/alertRoutes.js";
 import caseRoutes from "./routes/caseRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import ticketRoutes from "./routes/ticketRoutes.js";
+import streamRoutes from "./routes/streamRoutes.js";
+import simulatorRoutes from "./routes/simulatorRoutes.js";
 import { seedDatabase } from "./seed.js";
+import { ensureDefaultRules } from "./services/fraudEngine.js";
 
 dotenv.config();
 
@@ -22,15 +25,6 @@ const PORT = process.env.PORT || 5000;
 app.use(cors());
 app.use(express.json());
 
-// API Routes
-app.use("/api/auth", authRoutes);
-app.use("/api/wallets", walletRoutes);
-app.use("/api", transactionRoutes);
-app.use("/api/alerts", alertRoutes);
-app.use("/api/cases", caseRoutes);
-app.use("/api/admin", adminRoutes);
-app.use("/api/tickets", ticketRoutes);
-
 // Health check
 app.get("/api/health", (req, res) => {
   res.json({
@@ -39,6 +33,17 @@ app.get("/api/health", (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+// API Routes
+app.use("/api/auth", authRoutes);
+app.use("/api/wallets", walletRoutes);
+app.use("/api/alerts", alertRoutes);
+app.use("/api/cases", caseRoutes);
+app.use("/api/admin", adminRoutes);
+app.use("/api/tickets", ticketRoutes);
+app.use("/api/stream", streamRoutes);
+app.use("/api/simulator", simulatorRoutes);
+app.use("/api", transactionRoutes);
 
 // Centralized error handling
 app.use((err, req, res, next) => {
@@ -71,6 +76,8 @@ const startServer = async () => {
     if (count === 0) {
       console.log("⚡ Database is empty. Seeding demo accounts and cases...");
       await seedDatabase();
+    } else {
+      await ensureDefaultRules();
     }
 
     app.listen(PORT, () => {

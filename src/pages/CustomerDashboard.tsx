@@ -1,23 +1,37 @@
 import React, { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { AlertTriangle } from "lucide-react";
 import { WalletBalanceCard } from "@/components/wallet/WalletBalanceCard";
 import { TransferFormCard } from "@/components/wallet/TransferFormCard";
+import { VirtualCardWidget } from "@/components/wallet/VirtualCardWidget";
+import { SavingsVaultsCard } from "@/components/wallet/SavingsVaultsCard";
+import { PayLinkModal } from "@/components/wallet/PayLinkModal";
 import { TransactionLedger } from "@/components/wallet/TransactionLedger";
 import { TransferConfirmModal } from "@/components/dialogs/TransferConfirmModal";
 import { TransferResultModal } from "@/components/dialogs/TransferResultModal";
 
 export const CustomerDashboard: React.FC = () => {
   const { user, wallet, refreshUserData } = useAuth();
+  const [searchParams] = useSearchParams();
   const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Transfer form state
-  const [recipient, setRecipient] = useState("");
-  const [transferAmount, setTransferAmount] = useState("");
+  const [recipient, setRecipient] = useState(() => searchParams.get("payTo") || "");
+  const [transferAmount, setTransferAmount] = useState(() => searchParams.get("amount") || "");
   const [reference, setReference] = useState("");
   const [search, setSearch] = useState("");
+  const [showPayLinkModal, setShowPayLinkModal] = useState(false);
+
+  // Pre-fill transfer form when ?payTo= or ?amount= URL search params change
+  useEffect(() => {
+    const payTo = searchParams.get("payTo");
+    const amount = searchParams.get("amount");
+    if (payTo) setRecipient(payTo);
+    if (amount) setTransferAmount(amount);
+  }, [searchParams]);
 
   // Confirmation Dialogue State
   const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -127,7 +141,10 @@ export const CustomerDashboard: React.FC = () => {
 
       {/* Top Section: Wallet Balance & Transfer Form Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <WalletBalanceCard wallet={wallet} />
+        <WalletBalanceCard
+          wallet={wallet}
+          onOpenPayLink={() => setShowPayLinkModal(true)}
+        />
         <TransferFormCard
           recipient={recipient}
           onRecipientChange={setRecipient}
@@ -138,6 +155,19 @@ export const CustomerDashboard: React.FC = () => {
           onSubmit={handleInitiateTransfer}
           isFrozen={wallet?.isFrozen}
           submitting={submittingTransfer}
+        />
+      </div>
+
+      {/* Virtual Card & Savings Vaults */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <VirtualCardWidget
+          wallet={wallet}
+          user={user}
+          onRefresh={refreshUserData}
+        />
+        <SavingsVaultsCard
+          onRefreshWallet={refreshUserData}
+          isFrozen={wallet?.isFrozen}
         />
       </div>
 
@@ -174,6 +204,13 @@ export const CustomerDashboard: React.FC = () => {
         message={resultModal.message}
         flagged={resultModal.flagged}
         caseNumber={resultModal.caseNumber}
+      />
+
+      {/* Pay-Link & QR Receive Modal */}
+      <PayLinkModal
+        open={showPayLinkModal}
+        onClose={() => setShowPayLinkModal(false)}
+        wallet={wallet}
       />
     </div>
   );

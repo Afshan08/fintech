@@ -15,6 +15,9 @@ export interface Wallet {
   balance: number;
   currency: string;
   isFrozen: boolean;
+  cardLast4?: string;
+  cardFrozen?: boolean;
+  dailyLimit?: number;
 }
 
 interface AuthContextType {
