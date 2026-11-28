@@ -44,7 +44,6 @@ export const RegisterPage: React.FC = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [role, setRole] = useState("customer");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const { register } = useAuth();
@@ -62,10 +61,8 @@ export const RegisterPage: React.FC = () => {
     setError("");
     setLoading(true);
     try {
-      const user = await register(fullName, email, password, role);
-      if (user.role === "customer") navigate("/customer");
-      else if (user.role === "analyst") navigate("/analyst");
-      else if (user.role === "admin") navigate("/admin");
+      await register(fullName, email, password, "customer");
+      navigate("/customer");
     } catch (err: unknown) {
       setError((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Failed to register account.");
     } finally {
@@ -128,18 +125,8 @@ export const RegisterPage: React.FC = () => {
             {password && <PasswordStrengthMeter password={password} />}
           </div>
 
-          <div className="space-y-1">
-            <label className="text-[11px] font-medium text-muted-foreground uppercase">Role</label>
-            <select value={role} onChange={(e) => setRole(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs border rounded-md bg-background focus:outline-none focus:ring-1 focus:ring-ring">
-              <option value="customer">Customer</option>
-              <option value="analyst">Analyst</option>
-              <option value="admin">Admin</option>
-            </select>
-          </div>
-
           <Button type="submit" size="sm" className="w-full text-xs font-medium" disabled={loading || !passwordOk}>
-            {loading ? "Registering..." : "Create Account"}
+            {loading ? "Registering..." : "Create Customer Account"}
             <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
           </Button>
         </form>

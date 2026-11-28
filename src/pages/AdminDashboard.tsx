@@ -175,6 +175,7 @@ export const AdminDashboard: React.FC = () => {
           onToggleFreeze={handleToggleFreeze}
           onToggleSuspension={handleToggleSuspension}
           onCreditBalance={handleCreditBalance}
+          onUserCreated={fetchData}
         />
       ) : activeTab === "escalations" ? (
         <EscalationQueue escalations={escalations} onReviewEscalation={handleReviewEscalation} />

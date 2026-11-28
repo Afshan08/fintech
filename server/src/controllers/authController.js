@@ -75,11 +75,12 @@ export const register = async (req, res, next) => {
     const passwordHash = await bcrypt.hash(password, salt);
     const detectedRegion = detectRegionFromTimezone(timezone);
 
+    // Public registration strictly creates customers only
     const user = await User.create({
       fullName,
-      email,
+      email: email.toLowerCase().trim(),
       passwordHash,
-      role: role && ["customer", "analyst", "admin"].includes(role) ? role : "customer",
+      role: "customer",
       region: detectedRegion,
     });
 

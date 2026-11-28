@@ -2,6 +2,7 @@ import express from "express";
 import {
   getAuditLogs,
   getUsers,
+  createPrivilegedUser,
   updateUserStatus,
   getKPIs,
   getCustomerAnalytics,
@@ -25,6 +26,7 @@ router.get("/analytics/kpis", authorize("analyst", "admin"), getKPIs);
 router.use(authorize("admin"));
 router.get("/audit-logs", getAuditLogs);
 router.get("/users", getUsers);
+router.post("/users", createPrivilegedUser);
 router.patch("/users/:id/status", updateUserStatus);
 router.get("/customers/analytics", getCustomerAnalytics);
 router.get("/escalations", getEscalations);

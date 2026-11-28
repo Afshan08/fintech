@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "reset-demo": "cd server && npm run reset-demo"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

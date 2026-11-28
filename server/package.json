@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
-    "seed": "node src/seed.js"
+    "seed": "node src/seed.js",
+    "reset-demo": "node src/cleanReset.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

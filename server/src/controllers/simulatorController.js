@@ -386,24 +386,55 @@ export const runSimulation = async (req, res, next) => {
       });
     }
 
-    // Gather ALL active customer wallets as participants
-    const customers = await User.find({ role: "customer", status: "active" })
+    // Gather active customer wallets as participants
+    let customers = await User.find({ role: "customer", status: "active" })
       .select("fullName email")
       .sort({ createdAt: 1 });
 
-    const wallets = await Wallet.find({ userId: { $in: customers.map((c) => c._id) } });
+    let wallets = await Wallet.find({ userId: { $in: customers.map((c) => c._id) } });
 
-    const participants = customers
+    let participants = customers
       .map((user) => ({
         user,
         wallet: wallets.find((w) => w.userId.toString() === user._id.toString()),
       }))
       .filter((p) => p.wallet);
 
-    if (participants.length < 2) {
-      return res.status(400).json({
-        message: "At least 2 active customer wallets are required to run a simulation.",
-      });
+    // If fewer than 6 accounts exist in a fresh/cleaned DB, automatically provision simulated test accounts!
+    if (participants.length < 6) {
+      const bcrypt = (await import("bcryptjs")).default;
+      const defaultHash = await bcrypt.hash("Password123!", 10);
+      const neededCount = 6 - participants.length;
+
+      const simProfiles = [
+        { fullName: "Cyber Phantom (Sim Actor 1)", email: `actor1_sim_${Date.now()}@fraudshield.demo`, region: "North America" },
+        { fullName: "Mule Node Alpha (Sim Actor 2)", email: `mule_alpha_${Date.now()}@fraudshield.demo`, region: "Europe" },
+        { fullName: "Liquidity Source (Sim Actor 3)", email: `liquidity_${Date.now()}@fraudshield.demo`, region: "Asia Pacific" },
+        { fullName: "Smurf Runner 4 (Sim Actor 4)", email: `smurf_runner_${Date.now()}@fraudshield.demo`, region: "Latin America" },
+        { fullName: "Offshore Vault (Sim Actor 5)", email: `offshore_${Date.now()}@fraudshield.demo`, region: "Middle East & Africa" },
+        { fullName: "Retail Victim (Sim Actor 6)", email: `victim_${Date.now()}@fraudshield.demo`, region: "North America" },
+      ];
+
+      for (let i = 0; i < neededCount; i++) {
+        const profile = simProfiles[i % simProfiles.length];
+        const newUser = await User.create({
+          fullName: profile.fullName,
+          email: profile.email,
+          passwordHash: defaultHash,
+          role: "customer",
+          status: "active",
+          region: profile.region,
+        });
+
+        const newWallet = await Wallet.create({
+          userId: newUser._id,
+          accountNumber: "SIM" + Math.floor(10000000 + Math.random() * 90000000),
+          balance: 25000,
+          isFrozen: false,
+        });
+
+        participants.push({ user: newUser, wallet: newWallet });
+      }
     }
 
     const steps = config.buildSteps(participants);
