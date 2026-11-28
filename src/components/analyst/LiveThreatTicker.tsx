@@ -80,7 +80,7 @@ export const LiveThreatTicker: React.FC<LiveThreatTickerProps> = ({ onThreatEven
       return;
     }
 
-    const baseUrl = api.defaults.baseURL || "http://localhost:5000/api";
+    const baseUrl = api.defaults.baseURL || "/api";
     const streamUrl = `${baseUrl}/stream/threats?token=${encodeURIComponent(token)}`;
     const es = new EventSource(streamUrl);
 
